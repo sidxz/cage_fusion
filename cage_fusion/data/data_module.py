@@ -19,7 +19,7 @@ Quick start
     dm = CageFusionDataModule.from_csv(
         "my_compounds.csv",
         label_cols=["active"],
-        model_checkpoint="DeepChem/ChemBERTa-77M-MTR",
+        sequence_encoder_checkpoint="DeepChem/ChemBERTa-77M-MTR",
     )
     print(dm.label_names)   # ["active"]
     # dm.train_loader, dm.val_loader are ready
@@ -30,14 +30,14 @@ Quick start
         train_df=train_df,
         val_df=val_df,
         label_cols=["PAINS_A", "PAINS_B", "Aggregator"],
-        model_checkpoint="DeepChem/ChemBERTa-77M-MTR",
+        sequence_encoder_checkpoint="DeepChem/ChemBERTa-77M-MTR",
     )
 
 **From a MoleculeNet benchmark dataset** (requires ``deepchem``)::
 
     dm = CageFusionDataModule.from_moleculenet(
         "bace_classification",
-        model_checkpoint="DeepChem/ChemBERTa-77M-MTR",
+        sequence_encoder_checkpoint="DeepChem/ChemBERTa-77M-MTR",
     )
     print(dm.label_names)   # ["Class"]
 """
@@ -120,7 +120,7 @@ class CageFusionDataModule:
         train_df: pd.DataFrame,
         val_df: pd.DataFrame,
         label_cols: List[str],
-        model_checkpoint: str = "DeepChem/ChemBERTa-77M-MTR",
+        sequence_encoder_checkpoint: str = "DeepChem/ChemBERTa-77M-MTR",
         *,
         tokenizer=None,
         embedding_model=None,
@@ -142,7 +142,7 @@ class CageFusionDataModule:
             train_df: Training set DataFrame.
             val_df: Validation set DataFrame.
             label_cols: Column names to use as prediction targets.
-            model_checkpoint: HuggingFace model ID or local path for the
+            sequence_encoder_checkpoint: HuggingFace model ID or local path for the
                 sequence encoder tokenizer + embedding model.
             tokenizer: Pre-loaded tokenizer (skips loading if provided).
             embedding_model: Pre-loaded embedding model (skips loading if
@@ -165,7 +165,7 @@ class CageFusionDataModule:
                 train_df=train_df,
                 val_df=val_df,
                 label_cols=["PAINS_A", "Aggregator"],
-                model_checkpoint="DeepChem/ChemBERTa-77M-MTR",
+                sequence_encoder_checkpoint="DeepChem/ChemBERTa-77M-MTR",
             )
         """
         # Normalise SMILES column name
@@ -206,7 +206,7 @@ class CageFusionDataModule:
                 cache_dir,
             )
             if tokenizer is None:
-                tokenizer = load_tokenizer(model_checkpoint)
+                tokenizer = load_tokenizer(sequence_encoder_checkpoint)
             if scaler is None:
                 if os.path.isfile(_scaler_path):
                     scaler = joblib.load(_scaler_path)
@@ -230,8 +230,8 @@ class CageFusionDataModule:
 
             # Load tokenizer + embedding model if not provided
             if tokenizer is None or embedding_model is None:
-                logger.info("Loading sequence encoder from '%s'…", model_checkpoint)
-                tok, emb = load_hf_checkpoint(model_checkpoint)
+                logger.info("Loading sequence encoder from '%s'…", sequence_encoder_checkpoint)
+                tok, emb = load_hf_checkpoint(sequence_encoder_checkpoint)
                 tokenizer = tokenizer or tok
                 embedding_model = embedding_model or emb
 
@@ -319,7 +319,7 @@ class CageFusionDataModule:
         cls,
         csv_path: str,
         label_cols: List[str],
-        model_checkpoint: str = "DeepChem/ChemBERTa-77M-MTR",
+        sequence_encoder_checkpoint: str = "DeepChem/ChemBERTa-77M-MTR",
         *,
         smiles_col: str = "SMILES",
         val_split: float = 0.15,
@@ -340,7 +340,7 @@ class CageFusionDataModule:
             csv_path: Path to a CSV file containing a SMILES column and all
                 label columns.
             label_cols: Column names to use as prediction targets.
-            model_checkpoint: HuggingFace model ID or local path.
+            sequence_encoder_checkpoint: HuggingFace model ID or local path.
             smiles_col: Name of the SMILES column (default ``"SMILES"``).
             val_split: Fraction of data for validation (default 0.15).
             test_split: Fraction of data for test (default 0.10).  Set to
@@ -358,7 +358,7 @@ class CageFusionDataModule:
             dm = CageFusionDataModule.from_csv(
                 "data/my_compounds.csv",
                 label_cols=["active"],
-                model_checkpoint="DeepChem/ChemBERTa-77M-MTR",
+                sequence_encoder_checkpoint="DeepChem/ChemBERTa-77M-MTR",
                 val_split=0.1,
                 test_split=0.1,
             )
@@ -386,7 +386,7 @@ class CageFusionDataModule:
             val_df=val_df.reset_index(drop=True),
             test_df=test_df.reset_index(drop=True) if test_df is not None else None,
             label_cols=label_cols,
-            model_checkpoint=model_checkpoint,
+            sequence_encoder_checkpoint=sequence_encoder_checkpoint,
             smiles_col=smiles_col,
             cache_dir=cache_dir,
             batch_size=batch_size,
@@ -403,7 +403,7 @@ class CageFusionDataModule:
         cls,
         csv_path: str,
         label_cols: List[str],
-        model_checkpoint: str = "DeepChem/ChemBERTa-77M-MTR",
+        sequence_encoder_checkpoint: str = "DeepChem/ChemBERTa-77M-MTR",
         *,
         smiles_col: str = "SMILES",
         cache_dir: str = ".cache/features",
@@ -423,7 +423,7 @@ class CageFusionDataModule:
             csv_path: Path to a CSV with a SMILES column.
             label_cols: Target column names.  Pass ``[]`` for
                 unlabelled inference data.
-            model_checkpoint: HuggingFace model ID or local path.
+            sequence_encoder_checkpoint: HuggingFace model ID or local path.
             smiles_col: Name of the SMILES column.
             cache_dir: Directory for HDF5 feature cache.
             batch_size: DataLoader batch size.
@@ -438,7 +438,7 @@ class CageFusionDataModule:
             dm_infer = CageFusionDataModule.for_inference(
                 "data/new_compounds.csv",
                 label_cols=[],
-                model_checkpoint="DeepChem/ChemBERTa-77M-MTR",
+                sequence_encoder_checkpoint="DeepChem/ChemBERTa-77M-MTR",
                 scaler=dm.scaler,
                 cache_dir="data/tmp/infer_cache",
             )
@@ -450,8 +450,8 @@ class CageFusionDataModule:
             df.rename(columns={smiles_col: "SMILES"}, inplace=True)
         logger.info("Loaded %d rows from '%s' (inference mode)", len(df), csv_path)
 
-        logger.info("Loading sequence encoder from '%s'…", model_checkpoint)
-        tokenizer, embedding_model = load_hf_checkpoint(model_checkpoint)
+        logger.info("Loading sequence encoder from '%s'…", sequence_encoder_checkpoint)
+        tokenizer, embedding_model = load_hf_checkpoint(sequence_encoder_checkpoint)
         device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         embedding_model = embedding_model.to(device).eval()
 
@@ -486,7 +486,7 @@ class CageFusionDataModule:
     def from_moleculenet(
         cls,
         dataset_name: str,
-        model_checkpoint: str = "DeepChem/ChemBERTa-77M-MTR",
+        sequence_encoder_checkpoint: str = "DeepChem/ChemBERTa-77M-MTR",
         *,
         splitter: str = "scaffold",
         seed: int = 42,
@@ -504,7 +504,7 @@ class CageFusionDataModule:
             dataset_name: DeepChem loader name, e.g. ``"bace_classification"``,
                 ``"tox21"``, ``"sider"``.  The full list is at
                 https://deepchem.io/docs/api_reference/moleculenet.html
-            model_checkpoint: HuggingFace model ID or local path.
+            sequence_encoder_checkpoint: HuggingFace model ID or local path.
             splitter: ``"scaffold"`` (default), ``"random"``, or ``"stratified"``.
             seed: Random seed.
             data_dir: Directory to download / cache MoleculeNet files.
@@ -572,7 +572,7 @@ class CageFusionDataModule:
             val_df=val_df,
             test_df=test_df,
             label_cols=label_cols,
-            model_checkpoint=model_checkpoint,
+            sequence_encoder_checkpoint=sequence_encoder_checkpoint,
             cache_dir=os.path.join(cache_dir, dataset_name),
             batch_size=batch_size,
             num_workers=num_workers,

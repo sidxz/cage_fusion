@@ -52,8 +52,13 @@ class CageFusionConfig:
 
     Args:
         graph_dim: Hidden dimension of the D-MPNN graph encoder output.
-        embedding_dim: Dimension of the ChemBERTa token embeddings.
-        model_checkpoint: HuggingFace model ID for the sequence encoder.
+        graph_encoder_checkpoint: HuggingFace repo ID, local ``.pt`` file, or
+            directory containing a pretrained ChemProp MPNN (e.g. CheMeleon).
+            Only message-passing weights are transferred.  ``None`` = random init.
+        embedding_dim: Dimension of the sequence encoder hidden states.
+            ``None`` (default) = auto-detected from ``sequence_encoder_checkpoint``.
+        sequence_encoder_checkpoint: HuggingFace model ID or local path for the
+            SMILES sequence encoder (tokeniser + embedding model).
         aux_feature_dim: Number of RDKit physicochemical descriptors.
         attn_mode: Attention strategy — one of ``"cross"``, ``"self_tokens"``,
             ``"self_graph"``, ``"self_both"``.
@@ -90,11 +95,29 @@ class CageFusionConfig:
     """
 
     # ── Encoder: Graph (D-MPNN via ChemProp) ─────────────────────────────────
-    graph_dim: int = 300
+    graph_dim: int = 2048
+    graph_encoder_checkpoint: Optional[str] = "chemeleon"
+    """Pretrained D-MPNN foundation for the graph encoder.  Accepted values:
+
+    - ``"chemeleon"`` *(default)* — downloads CheMeleon from Zenodo on first use
+      and caches locally.  CheMeleon is a D-MPNN pretrained on ~1 M PubChem
+      molecules to predict Mordred descriptors (same architecture as ChemProp).
+    - Local ``.pt`` file path — loaded directly.
+    - Local directory — looks for ``graph_encoder.pt`` then ``model.pt``.
+    - HuggingFace repo ID — downloaded via ``huggingface_hub``.
+    - ``None`` — random initialisation; no foundation weights loaded.
+
+    Only ``message_passing.*`` weights are transferred; the predictor head is
+    always discarded.  ``graph_dim`` must match the foundation's hidden dim."""
 
     # ── Encoder: Sequence (ChemBERTa / BERT-SMILES) ──────────────────────────
-    embedding_dim: int = 384
-    model_checkpoint: str = "DeepChem/ChemBERTa-77M-MTR"
+    embedding_dim: Optional[int] = None
+    """Dimension of the sequence encoder's hidden states.  ``None`` (default)
+    means the value is auto-detected from ``sequence_encoder_checkpoint`` at
+    model construction time."""
+    sequence_encoder_checkpoint: str = "DeepChem/ChemBERTa-77M-MTR"
+    """HuggingFace model ID or local path for the SMILES sequence encoder
+    (tokeniser + embedding model)."""
 
     # ── Encoder: Auxiliary (RDKit physicochemical descriptors) ───────────────
     aux_feature_dim: int = 217
@@ -158,7 +181,7 @@ class CageFusionConfig:
             raise ValueError(
                 f"proj_dropout must be in [0, 1], got {self.proj_dropout}"
             )
-        if self.embedding_dim % self.num_heads != 0:
+        if self.embedding_dim is not None and self.embedding_dim % self.num_heads != 0:
             raise ValueError(
                 f"embedding_dim ({self.embedding_dim}) must be divisible by "
                 f"num_heads ({self.num_heads})"
@@ -182,7 +205,15 @@ class CageFusionConfig:
         """Total width of the concatenated pre-fusion vector.
 
         Equal to ``graph_dim + embedding_dim + aux_feature_dim``.
+        Raises ``ValueError`` if ``embedding_dim`` has not yet been resolved
+        (i.e. is still ``None``).
         """
+        if self.embedding_dim is None:
+            raise ValueError(
+                "fusion_dim is not available until embedding_dim is resolved. "
+                "Build the model first — embedding_dim is auto-detected from "
+                "sequence_encoder_checkpoint during model construction."
+            )
         return self.graph_dim + self.embedding_dim + self.aux_feature_dim
 
     # ------------------------------------------------------------------
@@ -258,11 +289,12 @@ class CageFusionConfig:
             return cls.from_dict(json.load(f))
 
     def __repr__(self) -> str:  # noqa: D105
+        emb = self.embedding_dim if self.embedding_dim is not None else "auto"
         fields = [
             f"num_labels={self.num_labels}",
             f"model_task={self.model_task!r}",
             f"attn_mode={self.attn_mode!r}",
             f"hidden_size={self.hidden_size}",
-            f"fusion_dim={self.fusion_dim}",
+            f"embedding_dim={emb}",
         ]
         return f"CageFusionConfig({', '.join(fields)})"

@@ -263,11 +263,14 @@ class CageFusionPipeline:
         raw_config = ckpt["config"]
         if isinstance(raw_config, dict):
             self.config = CageFusionConfig.from_dict(raw_config)
-            hf_ckpt = raw_config.get("model_checkpoint", self.config.model_checkpoint)
+            hf_ckpt = raw_config.get(
+                "sequence_encoder_checkpoint",
+                raw_config.get("model_checkpoint", self.config.sequence_encoder_checkpoint),
+            )
             _tasks_raw = raw_config.get("tasks") or raw_config.get("label_names") or []
         else:
             self.config = raw_config
-            hf_ckpt = self.config.model_checkpoint
+            hf_ckpt = self.config.sequence_encoder_checkpoint
             _tasks_raw = getattr(self.config, "label_names", None) or []
 
         self.tasks: List[str] = list(_tasks_raw)

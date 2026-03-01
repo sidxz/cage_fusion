@@ -154,7 +154,7 @@ def main():
     dm = CageFusionDataModule.for_inference(
         csv_path=_df_to_temp_csv(test_df_transformed),
         label_cols=LABEL_COLS,
-        model_checkpoint=MODEL_CHECKPOINT,
+        sequence_encoder_checkpoint=MODEL_CHECKPOINT,
         scaler=scaler,
         cache_dir=os.path.join(FEATURE_DIR, "eval"),
         batch_size=args.batch_size,

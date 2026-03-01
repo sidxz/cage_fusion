@@ -550,6 +550,17 @@ class CAGEFusionModel(CAGEFusionPreTrainedModel):
     def __init__(self, config: CageFusionConfig) -> None:
         super().__init__(config)
 
+        # Auto-detect embedding_dim from the sequence encoder checkpoint if not set.
+        # This must happen before any layer that uses config.embedding_dim is built.
+        if config.embedding_dim is None:
+            from transformers import AutoConfig as _HFAutoConfig
+            hf_cfg = _HFAutoConfig.from_pretrained(config.sequence_encoder_checkpoint)
+            config.embedding_dim = hf_cfg.hidden_size
+            logger.info(
+                "Auto-detected embedding_dim=%d from '%s'",
+                config.embedding_dim, config.sequence_encoder_checkpoint,
+            )
+
         self.graph_encoder = MolGraphEncoder(config)
         self._build_projections()
         self._build_attention()
@@ -559,6 +570,57 @@ class CAGEFusionModel(CAGEFusionPreTrainedModel):
         self._register_tokenizer_buffers()
 
         logger.info("CAGEFusionModel initialised (attn_mode=%s)", config.attn_mode)
+        self._print_init_panel()
+
+    # ── Init panel ───────────────────────────────────────────────────────────
+
+    def _print_init_panel(self) -> None:
+        """Print a Rich panel summarising loaded foundations and parameter counts."""
+        from rich.panel import Panel
+        from rich.table import Table
+        from cage_fusion.utils.logging import console
+
+        cfg = self.config
+        gfs = self.graph_encoder._graph_foundation_stats
+
+        t = Table.grid(padding=(0, 2))
+        t.add_column(style="bold cyan")
+        t.add_column()
+
+        # ── Graph encoder ────────────────────────────────────────────────────
+        ckpt = gfs.get("checkpoint") or "none (random init)"
+        loaded, total = gfs.get("loaded", 0), gfs.get("total", 0)
+        skipped = gfs.get("shape_skipped", 0)
+        missing = gfs.get("missing", 0)
+        key_status = f"{loaded}/{total} keys"
+        if skipped:
+            key_status += f"  [yellow]{skipped} shape-skipped[/yellow]"
+        if missing:
+            key_status += f"  [red]{missing} missing[/red]"
+        if loaded == total and total > 0:
+            key_status += "  [green]✓[/green]"
+
+        t.add_row("[bold]Graph Encoder (D-MPNN)[/bold]", "")
+        t.add_row("  Foundation", f"[magenta]{ckpt}[/magenta]")
+        t.add_row("  graph_dim", str(cfg.graph_dim))
+        t.add_row("  Keys loaded", key_status)
+
+        t.add_row("", "")
+
+        # ── Sequence encoder ─────────────────────────────────────────────────
+        emb_src = "auto-detected" if cfg.embedding_dim is not None else "manual"
+        t.add_row("[bold]Sequence Encoder (ChemBERTa)[/bold]", "")
+        t.add_row("  Checkpoint", f"[magenta]{cfg.sequence_encoder_checkpoint}[/magenta]")
+        t.add_row("  embedding_dim", f"{cfg.embedding_dim}  [dim]({emb_src})[/dim]")
+
+        t.add_row("", "")
+
+        # ── Parameters ───────────────────────────────────────────────────────
+        total_params = sum(p.numel() for p in self.parameters())
+        t.add_row("[bold]Total parameters[/bold]", f"[bold green]{total_params:,}[/bold green]")
+
+        console.print(Panel(t, title="[bold blue]CAGEFusion — Model Initialised[/bold blue]",
+                            border_style="blue", padding=(1, 2)))
 
     # ── Component builders ───────────────────────────────────────────────────
 
@@ -643,7 +705,7 @@ class CAGEFusionModel(CAGEFusionPreTrainedModel):
 
     def _register_tokenizer_buffers(self) -> None:
         """Store special-token IDs as non-trainable buffers."""
-        tok = load_tokenizer(self.config.model_checkpoint)
+        tok = load_tokenizer(self.config.sequence_encoder_checkpoint)
         self.register_buffer("PAD_TOKEN_ID",
                              torch.tensor(tok.pad_token_id, dtype=torch.long))
         self.register_buffer("CLS_TOKEN_ID",

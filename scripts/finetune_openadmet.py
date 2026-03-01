@@ -80,22 +80,22 @@ def build_finetune_config() -> CageFusionConfig:
         num_labels=len(LABEL_COLS),
         model_task="regression",
         label_names=LABEL_COLS,
-        model_checkpoint=MODEL_CHECKPOINT,
+        sequence_encoder_checkpoint=MODEL_CHECKPOINT,
         # ── must match pretrained backbone exactly ──
         hidden_size=128,
-        graph_dim=300,
+        graph_dim=2048,   # matches CheMeleon d_h
         embedding_dim=384,
         aux_feature_dim=217,
         attn_mode="cross",
         num_heads=8,
-        co_attention_layers=2,
-        cross_attn_dropout=0.15,
-        proj_dropout=0.10,
-        fusion_dropout_1=0.3,
-        fusion_dropout_2=0.2,
-        use_fg_prompt=True,
-        use_co_attention=True,
-        use_aux_features=True,
+        co_attention_layers=1,
+        cross_attn_dropout=0.1,
+        proj_dropout=0.1,
+        fusion_dropout_1=0.1,
+        fusion_dropout_2=0.1,
+        use_fg_prompt=False,
+        use_co_attention=False,
+        use_aux_features=False,
         norm_type="layer",
     )
 
@@ -163,7 +163,7 @@ def main():
         train_df=train_df,
         val_df=val_df,
         label_cols=LABEL_COLS,
-        model_checkpoint=MODEL_CHECKPOINT,
+        sequence_encoder_checkpoint=MODEL_CHECKPOINT,
         cache_dir=FEATURE_DIR,
         batch_size=args.batch_size,
         num_workers=args.num_workers,
@@ -173,7 +173,7 @@ def main():
     config = build_finetune_config()
 
     if args.from_scratch:
-        logger.info("Training from scratch (no pretrained backbone).")
+        logger.info("Training without pretrained backbone (CheMeleon + ChemBERTa still active).")
         model = AutoCageFusion.from_config(config).to(device)
     else:
         pretrain_ckpt = args.pretrain_ckpt

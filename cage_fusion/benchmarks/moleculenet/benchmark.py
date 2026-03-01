@@ -38,7 +38,7 @@ def run_moleculenet_benchmark(
     dataset: str = "bace_classification",
     *,
     output_dir: str = "runs/benchmark",
-    model_checkpoint: str = "DeepChem/ChemBERTa-77M-MTR",
+    sequence_encoder_checkpoint: str = "DeepChem/ChemBERTa-77M-MTR",
     splitter: str = "scaffold",
     seed: int = 42,
     num_epochs: int = 50,
@@ -64,7 +64,7 @@ def run_moleculenet_benchmark(
             ``"tox21"``, ``"sider"``, ``"hiv"``.  The full list is at
             https://deepchem.io/docs/api_reference/moleculenet.html
         output_dir: Root directory for checkpoints, logs, and caches.
-        model_checkpoint: HuggingFace sequence-encoder checkpoint.
+        sequence_encoder_checkpoint: HuggingFace sequence-encoder checkpoint.
         splitter: ``"scaffold"`` (default), ``"random"``, or ``"stratified"``.
         seed: Global random seed.
         num_epochs: Number of training epochs.
@@ -107,7 +107,7 @@ def run_moleculenet_benchmark(
     logger.info("Preparing data module for '%s'…", dataset)
     dm = CageFusionDataModule.from_moleculenet(
         dataset_name=dataset,
-        model_checkpoint=model_checkpoint,
+        sequence_encoder_checkpoint=sequence_encoder_checkpoint,
         splitter=splitter,
         seed=seed,
         data_dir=data_dir,
@@ -123,7 +123,7 @@ def run_moleculenet_benchmark(
             num_labels=len(dm.label_names),
             model_task="classification",
             label_names=dm.label_names,
-            model_checkpoint=model_checkpoint,
+            sequence_encoder_checkpoint=sequence_encoder_checkpoint,
             attn_mode=attn_mode,
             use_fg_prompt=use_fg_prompt,
             co_attention_layers=co_attention_layers,
