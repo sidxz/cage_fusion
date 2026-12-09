@@ -7,7 +7,7 @@ The architecture is designed to enable **bidirectional information exchange** be
 
 
 > 
-> **ChemRxiv:** https://chemrxiv.org/engage/chemrxiv/article-details/69612bd3fc9dac0f37ebd868
+> **Journal of Cheminformatics:** [https://link.springer.com/article/10.1186/s13321-026-01207-4](https://link.springer.com/article/10.1186/s13321-026-01207-4)
 > 
 > **Datasets:** https://zenodo.org/records/17118024
 > 
