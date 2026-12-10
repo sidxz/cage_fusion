@@ -142,6 +142,12 @@ class CageFusionConfig:
     fusion_residual: bool = False
     fusion_dropout_1: float = 0.3
     fusion_dropout_2: float = 0.2
+    gate_type: Literal["dense", "scalar"] = "dense"
+    """Gating mechanism in FusionHead.
+    ``"dense"`` — full ``Linear(fusion_dim, fusion_dim)`` element-wise gate
+    (~7M params); suited for large datasets (50k+ molecules).
+    ``"scalar"`` — one ``Linear(dim, 1)`` per modality (~2649 params total);
+    suited for small datasets (≤10k molecules)."""
 
     # ── Modality scale initialisations ───────────────────────────────────────
     scaled_graph_factor: float = 10.0
@@ -151,7 +157,7 @@ class CageFusionConfig:
 
     # ── Task head ─────────────────────────────────────────────────────────────
     num_labels: int = 4
-    hidden_size: int = 128
+    hidden_size: int = 512
 
     # ── Task metadata ─────────────────────────────────────────────────────────
     label_names: Optional[List[str]] = field(default=None)

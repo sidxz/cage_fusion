@@ -81,9 +81,9 @@ def build_finetune_config() -> CageFusionConfig:
         model_task="regression",
         label_names=LABEL_COLS,
         sequence_encoder_checkpoint=MODEL_CHECKPOINT,
-        # ── must match pretrained backbone exactly ──
-        hidden_size=128,
-        graph_dim=2048,   # matches CheMeleon d_h
+        hidden_size=512,
+        gate_type="scalar",       # 5k molecules → lightweight per-modality scalar gate
+        graph_dim=2048,           # matches CheMeleon d_h
         embedding_dim=384,
         aux_feature_dim=217,
         attn_mode="cross",
@@ -94,7 +94,7 @@ def build_finetune_config() -> CageFusionConfig:
         fusion_dropout_1=0.1,
         fusion_dropout_2=0.1,
         use_fg_prompt=False,
-        use_co_attention=False,
+        use_co_attention=True,
         use_aux_features=False,
         norm_type="layer",
     )

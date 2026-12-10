@@ -687,6 +687,10 @@ class CAGEFusionModel(CAGEFusionPreTrainedModel):
             dropout_2=cfg.fusion_dropout_2,
             norm_type=cfg.norm_type,
             fusion_residual=cfg.fusion_residual,
+            gate_type=cfg.gate_type,
+            graph_dim=cfg.graph_dim,
+            attn_dim=cfg.embedding_dim,
+            aux_dim=cfg.aux_feature_dim,
         )
 
     def _build_fg_prompt(self) -> None:
