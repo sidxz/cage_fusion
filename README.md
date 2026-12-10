@@ -41,6 +41,41 @@ CAGE-Fusion is applied to the detection of **assay nuisance compounds**—molecu
 - **Promiscuous / frequent hitters**
 ---
 
+## Inference Web Page
+
+The same container serves a public inference page at `/`, built for a research preview:
+
+- a SMILES box (one structure per line, an optional `ID, SMILES` prefix), or a **CSV / TSV /
+  Excel** upload of up to 1,000 rows, with the SMILES and ID columns detected and correctable;
+- a single structure returns the four class probabilities with their per-class decision
+  thresholds and the model's overall attention map, plus the atom-graph and functional-group
+  component maps;
+- a batch returns a table of probabilities, per-class labels and an overall **Nuisance** label
+  (positive when any class is positive), and a CSV download that keeps every input column.
+
+Compound IDs are optional everywhere and are carried through to the results, including rows
+whose SMILES could not be parsed.
+
+Routes (under `API_CONTROLLER_NAME`, `cage-fusion-api` by default):
+
+| Route | Purpose |
+|---|---|
+| `GET /` | the page |
+| `GET /{controller}/health` | readiness, tasks, per-class thresholds, limits |
+| `POST /{controller}/parse` | read an uploaded table, guess its SMILES and ID columns |
+| `POST /{controller}/predict` | predictions, with attention maps on request |
+
+Limits are enforced server-side: 1,000 structures and 16 MB per request, 600 characters per
+SMILES, and attention maps for at most `MAX_ATTENTION_ITEMS` (10) structures at a time.
+
+Test the page's routes without a GPU or model (needs `fastapi`, `pandas`, `python-calamine`):
+
+```bash
+python cage_fusion/tests/test_web.py
+```
+
+---
+
 ## Inference API Deployment (Docker)
 
 CAGE-Fusion can be deployed as a **FastAPI-based inference service** using Docker.

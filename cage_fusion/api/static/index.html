@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CAGE-Fusion · Assay nuisance compound detection · Research preview</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cstyle%3E .k %7B fill: %230b0b0d; %7D %40media (prefers-color-scheme: dark) %7B .k %7B fill: %23fafafa; %7D %7D %3C/style%3E%3Cdefs%3E%3ClinearGradient id='g' gradientUnits='userSpaceOnUse' x1='6' y1='23.5' x2='26' y2='8.5'%3E%3Cstop offset='0' stop-color='%2337d7fa'/%3E%3Cstop offset='0.4' stop-color='%234b72fe'/%3E%3Cstop offset='0.68' stop-color='%23ff8df2'/%3E%3Cstop offset='1' stop-color='%23ff8705'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpolygon points='12.5,8.5 19,12.25 19,19.75 12.5,23.5 6,19.75 6,12.25' fill='none' stroke='url(%23g)' stroke-width='2.2'/%3E%3Cpolygon points='19.5,8.5 26,12.25 26,19.75 19.5,23.5 13,19.75 13,12.25' fill='none' stroke='url(%23g)' stroke-width='2.2'/%3E%3Ccircle class='k' cx='16' cy='16' r='2.2'/%3E%3C/svg%3E">
+<style>
+:root {
+  color-scheme: light dark;
+  --paper: light-dark(#f5f7f6, #14181c); --surface: light-dark(#ffffff, #1c2227);
+  --ink: light-dark(#1c2530, #e3e7ea); --soft: light-dark(#46515c, #c2c9cf);
+  --muted: light-dark(#56606b, #a1aab3); --rule: light-dark(#d3d9d7, #38424a);
+  --chip: light-dark(#e7ecea, #262e35);
+  --neg: light-dark(#1e6a4e, #6cc49c); --pos: light-dark(#9b2c2c, #f08f86);
+  --near: light-dark(#7a5a10, #d9b562); --focus: light-dark(#1f5fbf, #7fb0ff);
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "URW Palladio L", P052, Georgia, serif;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.5 var(--sans); }
+main { max-width: 64rem; margin: 0 auto; padding: 1.25rem 1rem 4rem; }
+main.landing { padding-top: max(1.25rem, calc(40vh - 9rem)); }
+@media (prefers-reduced-motion: no-preference) { main { transition: padding-top .35s ease; } }
+a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 2px; }
+button, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+[hidden] { display: none !important; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* app bar */
+.appbar {
+  position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: .75rem;
+  height: 2.75rem; padding: 0 1rem; background: var(--surface); border-bottom: 1px solid var(--rule);
+}
+.brand { display: flex; align-items: center; gap: .5rem; text-decoration: none; }
+.brand .mark { width: 2.25rem; height: 2.25rem; flex: none; }
+.wordmark { display: flex; flex-direction: column; line-height: 1.2; }
+.wordmark b { font-size: .875rem; font-weight: 600; letter-spacing: .12em; }
+.wordmark small { font-size: .625rem; font-weight: 500; letter-spacing: .18em; text-transform: uppercase; color: var(--muted); }
+.preview {
+  padding: 0 .5rem; border: 1px solid var(--near); border-radius: 99px; color: var(--near);
+  font: 500 .6875rem/1.6 var(--sans); letter-spacing: .04em; white-space: nowrap;
+}
+.appbar .end { margin-left: auto; display: flex; align-items: center; gap: .25rem; }
+.ghost, .outline {
+  display: inline-flex; align-items: center; gap: .4rem; border-radius: 6px; cursor: pointer;
+  font-size: .875rem; font-weight: 500; text-decoration: none;
+}
+.ghost { padding: .35rem .5rem; background: none; border: 0; color: var(--soft); }
+.outline { padding: .25rem .65rem; background: var(--surface); border: 1px solid var(--rule); }
+.ghost:hover, .outline:hover { background: var(--chip); }
+.outline:disabled { opacity: .5; cursor: default; }
+.i { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+@media (max-width: 40rem) { .wordmark, .hide-sm { display: none; } }
+
+/* intro + input */
+.lede { margin: 0 0 1.25rem; }
+.lede h1 { font: 1.6rem/1.25 var(--serif); margin: 0 0 .35rem; }
+.lede p { margin: 0; color: var(--soft); max-width: 46rem; }
+label.field { display: block; font-weight: 600; margin-bottom: .35rem; }
+#smiles {
+  display: block; width: 100%; min-height: 5.5rem; max-height: 18rem; resize: vertical; field-sizing: content;
+  font: 1rem/1.5 var(--mono); padding: .6rem .75rem; background: var(--surface);
+  border: 1px solid var(--rule); border-bottom: 2px solid var(--ink); border-radius: 4px 4px 0 0;
+}
+#smiles::placeholder { color: var(--muted); }
+#smiles:disabled { opacity: .6; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin-top: .75rem; }
+.go { background: var(--ink); color: var(--paper); border: 0; border-radius: 4px; padding: .5rem 1.1rem; font-weight: 600; cursor: pointer; }
+.go:disabled { opacity: .55; cursor: default; }
+.plain { background: none; border: 0; padding: 0; color: var(--soft); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.help { margin: 0; color: var(--muted); font-size: .8125rem; }
+.examples { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; margin-top: .6rem; }
+.examples .help { margin-right: .15rem; }
+.chip { font-size: .8125rem; background: var(--chip); border: 1px solid transparent; border-radius: 3px; padding: .1rem .5rem; cursor: pointer; }
+.chip:hover { border-color: var(--rule); }
+.drop {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .2rem 1rem;
+  margin: 1rem 0 0; padding: 1rem 1.2rem; cursor: pointer; color: var(--soft);
+  background: var(--paper); border: 1px dashed var(--muted); border-radius: 4px;
+}
+.drop:hover, .drop.over { color: var(--ink); border-color: var(--ink); }
+.drop.over { border-style: solid; }
+.drop:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
+.drop.has-file { color: var(--ink); border-style: solid; border-color: var(--rule); background: var(--surface); }
+.drop b { font-weight: 600; }
+.drop small { color: var(--muted); }
+
+/* column picker */
+.picker { margin-top: 1rem; padding: 1rem 1.2rem; background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; }
+.picker .grid { display: grid; grid-template-columns: max-content minmax(0, 20rem); gap: .6rem 1.25rem; align-items: center; }
+.picker select { padding: .3rem .5rem; background: var(--surface); border: 1px solid var(--rule); border-radius: 4px; max-width: 100%; }
+.guess { color: var(--neg); font-size: .8125rem; margin-left: .4rem; }
+.preview-tbl { margin-top: .9rem; font-size: .8125rem; border-collapse: collapse; }
+.preview-tbl td, .preview-tbl th { padding: .2rem .8rem .2rem 0; text-align: left; white-space: nowrap; max-width: 22rem; overflow: hidden; text-overflow: ellipsis; }
+.preview-tbl th { color: var(--muted); font-weight: 600; }
+.preview-tbl .pick { background: color-mix(in srgb, var(--focus) 10%, transparent); }
+
+/* progress */
+.busy::before {
+  content: ""; display: inline-block; vertical-align: middle; width: 4rem; height: .375rem; margin-right: .6rem;
+  border-radius: 999px; background: linear-gradient(var(--ink), var(--ink)) no-repeat 0 0 / 35% 100%, var(--chip);
+}
+@media (prefers-reduced-motion: no-preference) { .busy::before { animation: busy 1s ease-in-out infinite alternate; } }
+@keyframes busy { to { background-position: 100% 0, 0 0; } }
+#status { margin: 0; color: var(--muted); font-variant-numeric: tabular-nums; }
+#status.bad { color: var(--pos); font-weight: 600; }
+#status.bad::before { content: none; }
+
+/* single result */
+.result { margin-top: 1.5rem; }
+.result-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .4rem 1rem; border-bottom: 1px solid var(--rule); padding-bottom: .6rem; }
+.result-head h2 { font: 1.25rem/1.3 var(--serif); margin: 0; }
+.result-head code { font: .875rem var(--mono); color: var(--soft); overflow-wrap: anywhere; }
+.badge { display: inline-block; padding: .05rem .55rem; font-size: .8125rem; font-weight: 600; border-radius: 999px; }
+.badge.pos { color: var(--pos); background: color-mix(in srgb, var(--pos) 12%, var(--surface)); }
+.badge.neg { color: var(--neg); background: color-mix(in srgb, var(--neg) 13%, var(--surface)); }
+.cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 1.5rem 2rem; margin-top: 1.1rem; }
+@media (max-width: 48rem) { .cols { grid-template-columns: 1fr; } }
+.label { font: 600 .8125rem var(--sans); color: var(--muted); margin: 0 0 .5rem; }
+.scores { list-style: none; margin: 0; padding: 0; }
+.scores li { display: grid; grid-template-columns: 12.5rem minmax(0, 1fr) 2.9rem 2.2rem; align-items: center; gap: .7rem; padding: .45rem 0; border-bottom: 1px solid var(--rule); }
+.scores .name { font-weight: 500; }
+.scores .name small { display: block; color: var(--muted); font-weight: 400; font-size: .75rem; line-height: 1.35; }
+.tau { font-size: .75rem; font-weight: 400; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.meter { position: relative; height: .5rem; border-radius: 999px; background: var(--chip); }
+.meter > span { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: var(--neg); }
+.meter.pos > span { background: var(--pos); }
+.meter .cut { position: absolute; top: -.2rem; bottom: -.2rem; width: 1px; background: var(--muted); }
+.scores .p { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.scores .call { text-align: right; font-size: .8125rem; font-weight: 600; color: var(--neg); }
+.scores .pos-t { color: var(--pos); }
+.maps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+figure { margin: 0; background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: .5rem; }
+figure img { display: block; width: 100%; height: auto; border-radius: 4px; background: #fff; }
+figcaption { font-size: .8125rem; color: var(--soft); margin-top: .35rem; }
+.components { margin-top: .6rem; }
+.components summary { cursor: pointer; font-size: .8125rem; color: var(--soft); margin-bottom: .5rem; }
+.note { margin: 1rem 0 0; padding: .6rem .8rem; border-left: 2px solid var(--near); color: var(--soft); font-size: .8125rem; background: var(--surface); }
+
+/* batch table */
+.bar { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: .5rem 1rem; border-bottom: 1px solid var(--rule); margin: 1.5rem 0 .75rem; }
+[role="tablist"] { display: flex; flex-wrap: wrap; gap: 0 1.1rem; }
+[role="tab"] { background: none; border: 0; border-bottom: 3px solid transparent; margin-bottom: -1px; padding: .5rem 0 .4rem; cursor: pointer; color: var(--muted); font-weight: 600; }
+[role="tab"][aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); }
+#tab-positive[aria-selected="true"] { border-bottom-color: var(--pos); }
+#tab-invalid[aria-selected="true"] { border-bottom-color: var(--near); }
+.count { font-weight: 400; font-variant-numeric: tabular-nums; }
+.tools { display: flex; gap: .5rem; padding-bottom: .4rem; }
+.tablewrap { overflow-x: auto; max-height: 34rem; background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; }
+table.res { border-collapse: collapse; width: 100%; font-size: .875rem; }
+.res th, .res td { padding: .35rem .7rem; border-bottom: 1px solid var(--rule); text-align: left; white-space: nowrap; }
+.res thead th { position: sticky; background: var(--surface); color: var(--muted); font-weight: 600; font-size: .8125rem; }
+.res thead tr:first-child th { top: 0; border-bottom: 0; padding-bottom: 0; }
+.res thead tr:nth-child(2) th { top: 1.4rem; }
+.res thead tr:first-child th.grp { font-size: .75rem; letter-spacing: .04em; text-transform: uppercase; text-align: center; color: var(--soft); }
+.res thead th.grp .tau { text-transform: none; letter-spacing: 0; }
+.res th.sortable { cursor: pointer; }
+.res th.sortable:hover { color: var(--ink); }
+.res th.num, .res td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.res th.ctr, .res td.ctr { text-align: center; }
+.res td.smi { font-family: var(--mono); font-size: .8125rem; max-width: 18rem; overflow: hidden; text-overflow: ellipsis; color: var(--soft); }
+.res td.p-pos { color: var(--pos); font-weight: 600; }
+.res .rule-l { border-left: 1px solid var(--rule); }
+.res tr.bad td { color: var(--near); }
+.res tr:last-child td { border-bottom: 0; }
+.tag { display: inline-block; min-width: 1.7rem; padding: 0 .35rem; border-radius: 3px; font-size: .75rem; font-weight: 600; }
+.tag.y { color: var(--pos); background: color-mix(in srgb, var(--pos) 13%, var(--surface)); }
+.tag.n { color: var(--muted); background: var(--chip); }
+.res td.nuis .tag.y { background: color-mix(in srgb, var(--pos) 20%, var(--surface)); }
+.summary { margin: .75rem 0 0; color: var(--muted); font-size: .8125rem; max-width: 58rem; }
+
+footer { max-width: 64rem; margin: 0 auto; padding: 0 1rem 2rem; font-size: .8125rem; color: var(--muted); }
+footer p { margin: .3rem 0 0; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></symbol>
+  <symbol id="i-code" viewBox="0 0 24 24"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></symbol>
+</svg>
+
+<header class="appbar">
+  <a class="brand" href="./" aria-label="CAGE-Fusion">
+    <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
+      <!-- CAGE-Fusion mark (github.com/sidxz/sidxz assets/apps/cage-fusion.svg); ink is currentColor -->
+      <defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="6" y1="23.5" x2="26" y2="8.5">
+        <stop offset="0" stop-color="#37d7fa"/><stop offset="0.4" stop-color="#4b72fe"/>
+        <stop offset="0.68" stop-color="#ff8df2"/><stop offset="1" stop-color="#ff8705"/>
+      </linearGradient></defs>
+      <polygon points="12.5,8.5 19,12.25 19,19.75 12.5,23.5 6,19.75 6,12.25" fill="none" stroke="url(#g)" stroke-width="2.2"/>
+      <polygon points="19.5,8.5 26,12.25 26,19.75 19.5,23.5 13,19.75 13,12.25" fill="none" stroke="url(#g)" stroke-width="2.2"/>
+      <circle cx="16" cy="16" r="2.2" fill="currentColor"/>
+    </svg>
+    <span class="wordmark"><b>CAGE-FUSION</b><small>Assay nuisance prediction</small></span>
+  </a>
+  <span class="preview">Research preview</span>
+  <span class="end">
+    <a class="ghost" href="https://doi.org/10.1186/s13321-026-01207-4"><svg class="i"><use href="#i-book"/></svg><span class="hide-sm">Article</span></a>
+    <a class="ghost" href="https://github.com/sidxz/cage_fusion"><svg class="i"><use href="#i-code"/></svg><span class="hide-sm">Source code</span></a>
+    <button class="ghost" id="theme" aria-label="Switch between light and dark themes" title="Switch between light and dark themes"><svg class="i"><use href="#i-sun"/></svg></button>
+  </span>
+</header>
+
+<main id="main" class="landing">
+  <section class="lede">
+    <h1>Assay nuisance compound detection</h1>
+    <p>CAGE-Fusion estimates separate probabilities for aggregation, luciferase inhibition,
+      reactivity, and promiscuity from molecular structure. A single structure returns
+      attention maps alongside the probabilities; up to <span id="max-items">1,000</span>
+      structures may be submitted per batch.</p>
+  </section>
+
+  <form id="ask">
+    <label class="field" for="smiles">Molecular structures (SMILES)</label>
+    <textarea id="smiles" rows="3" spellcheck="false" autocapitalize="off" autocorrect="off"
+      placeholder="One SMILES string per line. A compound ID may precede the SMILES, separated by a comma:  CPD-001, CC(=O)Oc1ccccc1C(=O)O"></textarea>
+
+    <div class="examples" id="examples">
+      <span class="help">Examples:</span>
+      <button class="chip" type="button" data-smiles="COc1cc(/C=C/C(=O)CC(=O)/C=C/c2ccc(O)c(OC)c2)ccc1O">Curcumin</button>
+      <button class="chip" type="button" data-smiles="Oc1ccc(/C=C/c2cc(O)cc(O)c2)cc1">Resveratrol</button>
+      <button class="chip" type="button" data-smiles="CC(=O)Oc1ccccc1C(=O)O">Aspirin</button>
+      <button class="chip" type="button" id="ex-batch">Batch of 5 compounds</button>
+    </div>
+
+    <label class="drop" id="drop">
+      <span id="drop-text"><svg class="i" style="vertical-align:-3px"><use href="#i-file"/></svg>
+        Drop or select a <b>CSV</b>, <b>TSV</b> or <b>Excel</b> file</span>
+      <small>Up to <span class="max-items">1,000</span> rows · compound IDs retained when present</small>
+      <input type="file" id="file" accept=".csv,.tsv,.txt,.xlsx,.xlsm,.xls,.ods" hidden>
+    </label>
+
+    <div class="picker" id="picker" hidden>
+      <div class="grid">
+        <label for="col-smiles"><b>SMILES column</b></label>
+        <span><select id="col-smiles"></select><span class="guess" id="guess-smiles" hidden>Auto-detected</span></span>
+        <label for="col-id"><b>Compound ID column</b> <span class="help" style="display:inline">optional</span></label>
+        <span><select id="col-id"></select><span class="guess" id="guess-id" hidden>Auto-detected</span></span>
+      </div>
+      <div style="overflow-x:auto"><table class="preview-tbl" id="file-preview"></table></div>
+      <p class="help" style="margin-top:.6rem" id="file-note"></p>
+    </div>
+
+    <div class="row">
+      <button type="submit" class="go" id="go">Run prediction</button>
+      <p id="status"></p>
+      <p id="announce" class="sr-only" role="status"></p>
+    </div>
+  </form>
+
+  <section class="result" id="single" hidden>
+    <div class="result-head">
+      <h2 id="single-title"></h2>
+      <span class="badge" id="single-badge"></span>
+      <code id="single-smiles"></code>
+    </div>
+    <div class="cols">
+      <div>
+        <p class="label">Predicted probability per class</p>
+        <ul class="scores" id="single-scores"></ul>
+        <p class="help" style="margin-top:.5rem">Each tick marks the class decision threshold (τ).
+          A probability above τ is a positive prediction. Thresholds were selected per class by
+          maximising the Matthews correlation coefficient on the scaffold-disjoint validation set.</p>
+      </div>
+      <div id="single-maps">
+        <p class="label">Model's overall attention</p>
+        <figure class="main"><img id="map-overall" alt="Combined atom-level and functional-group attention"><figcaption>Combined atom-level and functional-group attention</figcaption></figure>
+        <details class="components" id="map-components">
+          <summary>Component attention maps</summary>
+          <div class="maps">
+            <figure><img id="map-atom" alt="Atom graph attention"><figcaption>Atom graph attention</figcaption></figure>
+            <figure><img id="map-fg" alt="Functional-group prompt attention"><figcaption>Functional-group prompt attention</figcaption></figure>
+          </div>
+        </details>
+        <p class="help" style="margin-top:.5rem">Shading indicates the relative attention assigned
+          to each region.</p>
+      </div>
+    </div>
+    <p class="note">Predictions support screening. Assay interference requires experimental
+      confirmation under the relevant assay conditions.</p>
+  </section>
+
+  <section id="batch" hidden>
+    <div class="bar">
+      <div role="tablist" id="tabs"></div>
+      <div class="tools">
+        <button class="outline" id="dl-csv" type="button"><svg class="i"><use href="#i-download"/></svg>Download CSV</button>
+      </div>
+    </div>
+    <div class="tablewrap">
+      <table class="res"><thead id="res-head"></thead><tbody id="rows"></tbody></table>
+    </div>
+    <p class="summary" id="batch-summary"></p>
+    <p class="note">Predictions support screening. Assay interference requires experimental
+      confirmation under the relevant assay conditions. Attention maps are available for
+      single-structure submissions.</p>
+  </section>
+</main>
+
+<footer>
+  <p>Rath S, Panda S, Berthel SJ, Briggs K, Sacchettini JC. Deep learning for assay nuisance
+    compound detection using a gated co-attention graph embedding model (CAGE-Fusion).
+    <i>J Cheminform.</i> 2026;18.
+    <a href="https://doi.org/10.1186/s13321-026-01207-4">doi:10.1186/s13321-026-01207-4</a> ·
+    <a href="https://zenodo.org/records/17118024">Datasets</a> ·
+    <a href="docs">API</a></p>
+  <p>The service processes submitted structures solely for prediction and does not retain them.
+    Texas A&amp;M University.</p>
+</footer>
+
+<script>
+"use strict";
+
+const API = "__API_BASE__";          // the server writes its route prefix in here
+const CLASSES = {
+  aggregator: ["Aggregation", "Formation of colloidal aggregates that can sequester proteins"],
+  luciferase_inhibitor: ["Luciferase inhibition", "Inhibition of luciferase reporter activity"],
+  reactive: ["Reactivity", "Potential for covalent reaction with assay components"],
+  promiscuous: ["Promiscuity", "Apparent activity across unrelated assays"],
+};
+const EXAMPLE_BATCH = [
+  "CPD-1, COc1cc(/C=C/C(=O)CC(=O)/C=C/c2ccc(O)c(OC)c2)ccc1O",
+  "CPD-2, O=C1C(=Cc2ccc(O)cc2)SC(=S)N1",
+  "CPD-3, CC(=O)Oc1ccccc1C(=O)O",
+  "CPD-4, Cn1c(=O)c2c(ncn2C)n(C)c1=O",
+  "CPD-5, O=c1c(O)c(-c2ccc(O)c(O)c2)oc2cc(O)cc(O)c12",
+].join("\n");
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) =>
+  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+let meta = { tasks: Object.keys(CLASSES), thresholds: [0.5, 0.5, 0.5, 0.5], max_items: 1000 };
+let upload = null;   // the parsed file: { filename, n_rows, columns, rows }
+let results = null;  // { items, rows, invalid }  after a run
+let filter = "positive";
+let sortBy = null;
+
+const label = (t) => (CLASSES[t] || [t, ""])[0];
+const describe = (t) => (CLASSES[t] || [t, ""])[1];
+const isPos = (p, i) => p != null && p > meta.thresholds[i];
+
+/* ---------- settings from the service ---------- */
+
+async function loadMeta() {
+  try {
+    const r = await fetch(`${API}/health`);
+    if (!r.ok) throw new Error(r.status === 503 ? "The model is still loading. Try again shortly." : `Service error ${r.status}`);
+    const h = await r.json();
+    meta = { ...meta, ...h };
+    const n = meta.max_items.toLocaleString();
+    $("max-items").textContent = n;
+    document.querySelectorAll(".max-items").forEach((e) => (e.textContent = n));
+  } catch (e) {
+    say(e.message, true);
+  }
+}
+
+/* ---------- input ---------- */
+
+function parsePasted(text) {
+  return text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).map((line) => {
+    const m = line.match(/^(.+?)\s*[,;\t]\s*(\S+)$/);   // "ID, SMILES"
+    return m ? { id: m[1].trim(), smiles: m[2] } : { id: null, smiles: line };
+  });
+}
+
+function itemsFromUpload() {
+  const sc = $("col-smiles").value, ic = $("col-id").value;
+  return upload.rows.map((row, i) => ({
+    id: ic ? (row[ic] || "").trim() || null : null,
+    smiles: (row[sc] || "").trim(),
+    row,
+  })).filter((it) => it.smiles);
+}
+
+function renderPicker() {
+  const cols = upload.columns;
+  const fill = (sel, chosen, blank) => {
+    sel.innerHTML = (blank ? `<option value="">${blank}</option>` : "") +
+      cols.map((c) => `<option value="${esc(c)}"${c === chosen ? " selected" : ""}>${esc(c)}</option>`).join("");
+  };
+  fill($("col-smiles"), upload.smiles_column, null);
+  fill($("col-id"), upload.id_column, "Use row numbers");
+  $("guess-smiles").hidden = !upload.smiles_column;
+  $("guess-id").hidden = !upload.id_column;
+  renderFilePreview();
+  $("file-note").innerHTML = `Preview of <b>${esc(upload.filename)}</b> ` +
+    `(${Math.min(3, upload.n_rows)} of ${upload.n_rows.toLocaleString()} rows). ` +
+    `Downloads include all input columns.`;
+  $("picker").hidden = false;
+  $("drop").classList.add("has-file");
+  $("drop-text").innerHTML = `<svg class="i" style="vertical-align:-3px"><use href="#i-file"/></svg> ` +
+    `<b>${esc(upload.filename)}</b> · ${upload.n_rows.toLocaleString()} rows ` +
+    `<button class="plain" type="button" id="unfile">Remove file</button>`;
+  $("unfile").onclick = (e) => { e.preventDefault(); e.stopPropagation(); clearFile(); };
+  $("smiles").disabled = true;
+  syncButton();
+}
+
+function renderFilePreview() {
+  const sc = $("col-smiles").value, ic = $("col-id").value;
+  const cls = (c) => (c === sc || (ic && c === ic) ? ' class="pick"' : "");
+  const head = `<tr>${upload.columns.map((c) => `<th${cls(c)}>${esc(c)}</th>`).join("")}</tr>`;
+  const body = upload.rows.slice(0, 3).map((r) =>
+    `<tr>${upload.columns.map((c) => `<td${cls(c)}>${esc(r[c])}</td>`).join("")}</tr>`).join("");
+  $("file-preview").innerHTML = head + body;
+}
+
+function clearFile() {
+  upload = null;
+  $("file").value = "";
+  $("picker").hidden = true;
+  $("drop").classList.remove("has-file");
+  $("drop-text").innerHTML = `<svg class="i" style="vertical-align:-3px"><use href="#i-file"/></svg> ` +
+    `Drop or select a <b>CSV</b>, <b>TSV</b> or <b>Excel</b> file`;
+  $("smiles").disabled = false;
+  syncButton();
+}
+
+async function takeFile(f) {
+  if (!f) return;
+  say("Reading " + f.name + "…");
+  const body = new FormData();
+  body.append("file", f);
+  try {
+    const r = await fetch(`${API}/parse`, { method: "POST", body });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.detail || `Could not read the file (${r.status})`);
+    if (!data.smiles_column) data.smiles_column = data.columns[0];
+    upload = data;
+    say("");
+    renderPicker();
+  } catch (e) {
+    clearFile();
+    say(e.message, true);
+  }
+}
+
+function syncButton() {
+  const n = upload ? itemsFromUpload().length : 0;
+  $("go").textContent = upload ? `Run predictions (${n.toLocaleString()} rows)` : "Run prediction";
+}
+
+/* ---------- running ---------- */
+
+function say(text, bad) {
+  $("status").textContent = text;
+  $("status").className = text ? (bad ? "bad" : "busy") : "";
+  $("announce").textContent = text;
+}
+
+async function run(e) {
+  e.preventDefault();
+  const items = upload ? itemsFromUpload() : parsePasted($("smiles").value);
+  if (!items.length) { say("Enter at least one SMILES string, or select a file.", true); return; }
+  if (items.length > meta.max_items) {
+    say(`At most ${meta.max_items.toLocaleString()} structures per submission; ${items.length.toLocaleString()} were given.`, true);
+    return;
+  }
+
+  $("go").disabled = true;
+  $("single").hidden = true;
+  $("batch").hidden = true;
+  $("main").classList.remove("landing");
+  say(`Processing ${items.length.toLocaleString()} ${items.length === 1 ? "structure" : "rows"}…`);
+  const started = performance.now();
+
+  try {
+    const r = await fetch(`${API}/predict`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        items: items.map((it) => ({ id: it.id, smiles: it.smiles })),
+        plot_all_attention: items.length === 1,
+      }),
+    });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.detail || `Prediction failed (${r.status})`);
+    if (data.tasks) meta.tasks = data.tasks;
+    if (data.thresholds) meta.thresholds = data.thresholds;
+
+    // Invalid structures are dropped by the featurizer: put them back, by position.
+    const byIndex = new Map(data.rows.map((row) => [Number(row["Original Index"]), row]));
+    const merged = items.map((it, i) => ({ ...it, result: byIndex.get(i) || null }));
+    results = { items: merged, seconds: (performance.now() - started) / 1000 };
+
+    say("");
+    if (merged.length === 1 && merged[0].result) showSingle(merged[0]);
+    else showBatch();
+    $("announce").textContent = `Results ready for ${merged.length} structures.`;
+  } catch (err) {
+    say(err.message, true);
+  } finally {
+    $("go").disabled = false;
+  }
+}
+
+/* ---------- single structure ---------- */
+
+function showSingle(item) {
+  const row = item.result;
+  const probs = meta.tasks.map((t) => Number(row[t]));
+  const positives = meta.tasks.filter((t, i) => isPos(probs[i], i)).map(label);
+
+  $("single-title").textContent = item.id || "Submitted structure";
+  $("single-smiles").textContent = item.smiles;
+  const badge = $("single-badge");
+  badge.className = "badge " + (positives.length ? "pos" : "neg");
+  badge.textContent = positives.length
+    ? "Predicted positive: " + positives.join(", ").toLowerCase()
+    : "No class predicted positive";
+
+  $("single-scores").innerHTML = meta.tasks.map((t, i) => {
+    const p = probs[i], pos = isPos(p, i), tau = meta.thresholds[i];
+    return `<li><span class="name">${esc(label(t))} <span class="tau">τ = ${tau.toFixed(2)}</span>` +
+      `<small>${esc(describe(t))}</small></span>` +
+      `<span class="meter${pos ? " pos" : ""}"><span style="width:${(p * 100).toFixed(1)}%"></span>` +
+      `<i class="cut" style="left:${(tau * 100).toFixed(2)}%"></i></span>` +
+      `<span class="p${pos ? " pos-t" : ""}">${p.toFixed(2)}</span>` +
+      `<span class="call${pos ? " pos-t" : ""}">${pos ? "Positive" : "Negative"}</span></li>`;
+  }).join("");
+
+  const src = (k) => (row[k] ? `data:image/png;base64,${row[k]}` : "");
+  const overall = src("overall_contrib_base64") || src("atom_total_contrib_base64");
+  $("map-overall").src = overall;
+  $("map-atom").src = src("atom_total_contrib_base64");
+  $("map-fg").src = src("prompt_atn_image_base64");
+  $("single-maps").hidden = !overall;
+  $("map-components").hidden = !src("prompt_atn_image_base64");
+
+  $("single").hidden = false;
+}
+
+/* ---------- batch ---------- */
+
+const nuisance = (row) => row && meta.tasks.some((t, i) => isPos(Number(row[t]), i));
+
+function showBatch() {
+  const all = results.items;
+  const valid = all.filter((x) => x.result);
+  const pos = valid.filter((x) => nuisance(x.result));
+  const invalid = all.filter((x) => !x.result);
+
+  const tabs = [
+    ["all", "All rows", all.length],
+    ["positive", "Predicted positive", pos.length],
+    ["negative", "Predicted negative", valid.length - pos.length],
+    ["invalid", "Invalid SMILES", invalid.length],
+  ];
+  if (!tabs.some((t) => t[0] === filter && t[2])) filter = all.length === valid.length ? "all" : "positive";
+  $("tabs").innerHTML = tabs.map(([k, name, n]) =>
+    `<button role="tab" id="tab-${k}" data-k="${k}" aria-selected="${k === filter}">` +
+    `${name} <span class="count">${n.toLocaleString()}</span></button>`).join("");
+  $("tabs").querySelectorAll("[role=tab]").forEach((b) => (b.onclick = () => { filter = b.dataset.k; showBatch(); }));
+
+  $("res-head").innerHTML =
+    `<tr><th colspan="3"></th>` + meta.tasks.map((t, i) =>
+      `<th class="grp rule-l" colspan="2">${esc(label(t))} <span class="tau">τ ${meta.thresholds[i].toFixed(2)}</span></th>`).join("") + `</tr>` +
+    `<tr><th class="sortable" data-sort="id">Compound ID</th><th>SMILES</th>` +
+    `<th class="ctr sortable" data-sort="nuisance" title="Positive if any class is predicted positive; negative if all four are predicted negative">Nuisance</th>` +
+    meta.tasks.map((t, i) =>
+      `<th class="num sortable rule-l" data-sort="${i}">p${sortBy === String(i) ? " ↓" : ""}</th><th class="ctr">Label</th>`).join("") + `</tr>`;
+  $("res-head").querySelectorAll("[data-sort]").forEach((th) => (th.onclick = () => {
+    sortBy = th.dataset.sort; showBatch();
+  }));
+
+  let shown = { all, positive: pos, negative: valid.filter((x) => !nuisance(x.result)), invalid }[filter];
+  if (sortBy !== null) {
+    const key = (x) => sortBy === "id" ? (x.id || "") :
+      sortBy === "nuisance" ? (nuisance(x.result) ? 0 : 1) :
+      x.result ? -Number(x.result[meta.tasks[Number(sortBy)]]) : 1;
+    shown = [...shown].sort((a, b) => (key(a) > key(b)) - (key(a) < key(b)));
+  }
+
+  $("rows").innerHTML = shown.map((x, i) => {
+    const id = esc(x.id || `Row ${results.items.indexOf(x) + 1}`);
+    const smi = esc(x.smiles);
+    if (!x.result) {
+      return `<tr class="bad"><td>${id}</td><td class="smi" title="${smi}">${smi}</td>` +
+        `<td colspan="${meta.tasks.length * 2 + 1}">Invalid SMILES · no prediction</td></tr>`;
+    }
+    const cells = meta.tasks.map((t, j) => {
+      const p = Number(x.result[t]), pos = isPos(p, j);
+      return `<td class="num rule-l${pos ? " p-pos" : ""}">${p.toFixed(2)}</td>` +
+        `<td class="ctr"><span class="tag ${pos ? "y" : "n"}">${pos ? "Pos" : "Neg"}</span></td>`;
+    }).join("");
+    const nz = nuisance(x.result);
+    return `<tr><td>${id}</td><td class="smi" title="${smi}">${smi}</td>` +
+      `<td class="ctr nuis"><span class="tag ${nz ? "y" : "n"}">${nz ? "Pos" : "Neg"}</span></td>${cells}</tr>`;
+  }).join("");
+
+  $("batch-summary").textContent =
+    `${all.length.toLocaleString()} rows processed in ${results.seconds.toFixed(1)} s. ` +
+    `Of ${valid.length.toLocaleString()} valid rows, ${pos.length.toLocaleString()} had at least one positive prediction.` +
+    (invalid.length === 1 ? " The invalid row retains its identifier."
+      : invalid.length ? ` The ${invalid.length} invalid rows retain their identifiers.` : "") +
+    ` The download includes all input columns, the four class probabilities, the four class labels,` +
+    ` and the overall nuisance label. Labels apply the per-class thresholds (τ) shown in the column headers.`;
+
+  $("batch").hidden = false;
+}
+
+/* ---------- download ---------- */
+
+function buildCsv() {
+  const extra = upload ? upload.columns : [];
+  const head = [...(extra.length ? extra : ["Compound ID"]), "SMILES", "Status",
+    ...meta.tasks.map((t) => `${label(t)} probability`),
+    ...meta.tasks.map((t) => `${label(t)} label`), "Nuisance"];
+  const cell = (v) => {
+    const s = String(v ?? "");
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const lines = [head.map(cell).join(",")];
+  for (const x of results.items) {
+    const front = extra.length ? extra.map((c) => x.row[c]) : [x.id || ""];
+    const r = x.result;
+    lines.push([
+      ...front, x.smiles, r ? "ok" : "invalid SMILES",
+      ...meta.tasks.map((t) => (r ? Number(r[t]).toFixed(4) : "")),
+      ...meta.tasks.map((t, i) => (r ? (isPos(Number(r[t]), i) ? "positive" : "negative") : "")),
+      r ? (nuisance(r) ? "positive" : "negative") : "",
+    ].map(cell).join(","));
+  }
+  return lines.join("\n");
+}
+
+function downloadCsv() {
+  const name = (upload ? upload.filename.replace(/\.[^.]+$/, "") : "cage-fusion") + "-predictions.csv";
+  const url = URL.createObjectURL(new Blob([buildCsv()], { type: "text/csv" }));
+  const a = Object.assign(document.createElement("a"), { href: url, download: name });
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+/* ---------- wiring ---------- */
+
+$("ask").addEventListener("submit", run);
+$("file").addEventListener("change", (e) => takeFile(e.target.files[0]));
+$("col-smiles").addEventListener("change", () => { renderFilePreview(); syncButton(); });
+$("col-id").addEventListener("change", () => { renderFilePreview(); syncButton(); });
+$("dl-csv").addEventListener("click", downloadCsv);
+$("smiles").addEventListener("input", () => { if (upload) clearFile(); });
+
+for (const chip of document.querySelectorAll(".chip[data-smiles]")) {
+  chip.onclick = () => { if (upload) clearFile(); $("smiles").value = chip.dataset.smiles; $("smiles").focus(); };
+}
+$("ex-batch").onclick = () => { if (upload) clearFile(); $("smiles").value = EXAMPLE_BATCH; $("smiles").focus(); };
+
+const drop = $("drop");
+for (const type of ["dragenter", "dragover"]) {
+  drop.addEventListener(type, (e) => { e.preventDefault(); drop.classList.add("over"); });
+}
+for (const type of ["dragleave", "drop"]) {
+  drop.addEventListener(type, () => drop.classList.remove("over"));
+}
+drop.addEventListener("drop", (e) => { e.preventDefault(); takeFile(e.dataTransfer.files[0]); });
+
+$("theme").onclick = () => {
+  const r = document.documentElement, dark = matchMedia("(prefers-color-scheme: dark)").matches;
+  r.dataset.theme = (r.dataset.theme || (dark ? "dark" : "light")) === "dark" ? "light" : "dark";
+};
+
+loadMeta();
+</script>
+</body>
+</html>

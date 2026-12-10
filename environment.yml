@@ -29,6 +29,8 @@ dependencies:
   # API
   - fastapi
   - uvicorn
+  - python-multipart   # file uploads on the inference page
+  - python-calamine    # pandas engine for .xlsx/.xls/.ods uploads
 
   # HF stack
   - transformers
