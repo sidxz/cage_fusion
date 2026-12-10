@@ -3,6 +3,9 @@ channels:
   - conda-forge
 dependencies:
   - python=3.11
+  # Newer C++ runtime for SciPy/sklearn (CXXABI_1.3.15); see LD_LIBRARY_PATH in the Dockerfile
+  - libstdcxx-ng
+  - libgcc-ng
   # Core compute
   # If you prefer the official PyTorch channel instead of conda-forge, use:
   # - pytorch
@@ -32,12 +35,15 @@ dependencies:
   - python-multipart   # file uploads on the inference page
   - python-calamine    # pandas engine for .xlsx/.xls/.ods uploads
 
-  # HF stack
-  - transformers
+  # HF stack (pinned to what the model runs on)
+  - transformers=4.57.1
 
   - pip
   - pip:
       - --index-url=https://pypi.org/simple
-      - chemprop>=2.2.0
+      # torch is pulled in by chemprop/lightning; unpinned it now resolves to a CUDA 13 build,
+      # which atlantic's driver (555, CUDA <= 12.5) cannot run. 2.9.0 on PyPI is cu128.
+      - torch==2.9.0
+      - chemprop==2.2.1
       - lightning>=2.6.0
       - hf_transfer

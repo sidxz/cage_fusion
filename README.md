@@ -75,9 +75,11 @@ Build the page container from the repository root:
 docker build -f ui/Dockerfile -t cage-fusion-ui .
 ```
 
-CI publishes it to this project's own registry path, `$CI_REGISTRY_IMAGE/ui` (a sibling
-path such as `…/cage_fusion-ui` is a different project, which a job's credentials may not
-push to).
+GitHub Actions (`.github/workflows/publish-ui.yml`) smoke-tests it without a model and
+publishes it to `ghcr.io/sidxz/cage-fusion-ui` (`:latest` and `:sha-<commit>`) on every push
+to `main` that touches `ui/`. The model service image is published the same way, by
+`.github/workflows/publish-model.yml`, to `ghcr.io/sidxz/cage-fusion`. Its PyTorch is pinned to
+2.9.0 (CUDA 12.8) in `environment.yml` so that it runs on the GPU node's driver.
 
 Test the service's routes without a GPU or model (needs `fastapi`, `pandas`, `python-calamine`):
 

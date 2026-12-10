@@ -1,6 +1,7 @@
-# Base with CUDA libs for GPU inference. For CPU-only, use debian-slim or python base.
-#FROM nvidia/cuda:12.4.1-runtime-ubuntu22.04
-FROM pytorch/pytorch:2.6.0-cuda12.4-cudnn9-runtime
+# A plain base: the env's PyTorch comes from pip (via chemprop/lightning) with its own CUDA
+# wheels, and the NVIDIA runtime injects the driver. A CUDA or PyTorch base image only adds
+# a second, unused copy of torch and CUDA (about 3 GB compressed).
+FROM debian:bookworm-slim
 # Micromamba bootstrap (tiny and fast)
 ARG MAMBA_USER=mamba
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
@@ -15,12 +16,16 @@ RUN curl -L https://micro.mamba.pm/api/micromamba/linux-64/latest | tar -xvj bin
 ENV PIP_INDEX_URL=https://pypi.org/simple
 ENV PIP_EXTRA_INDEX_URL=
 ENV PIP_TRUSTED_HOST=
+# No wheel cache: it would double the ~6 GB torch/CUDA install on disk, in the build and the layer.
+ENV PIP_NO_CACHE_DIR=1
 ENV MAMBA_ROOT_PREFIX=/home/${MAMBA_USER}/mamba
 ENV PATH=/home/${MAMBA_USER}/bin:$PATH
 ENV MAMBA_DOCKERFILE_ACTIVATE=1
 # Copy env and create it
 COPY --chown=${MAMBA_USER}:${MAMBA_USER} environment.yml /home/${MAMBA_USER}/environment.yml
-RUN ./bin/micromamba create -y -n cage-fusion -f environment.yml
+# Clean in the same layer, or the conda package tarballs ship in the image.
+RUN ./bin/micromamba create -y -n cage-fusion -f environment.yml \
+ && ./bin/micromamba clean -afy
 
 # Copy your code
 COPY --chown=${MAMBA_USER}:${MAMBA_USER} cage_fusion /home/${MAMBA_USER}/cage_fusion
@@ -41,11 +46,8 @@ ENV CHECKPOINT_DIR=/checkpoints/nuisance-pred \
     NVIDIA_VISIBLE_DEVICES=all \
     NVIDIA_DRIVER_CAPABILITIES=compute,utility
 
-RUN ./bin/micromamba install -y -n cage-fusion -c conda-forge \
-    libstdcxx-ng libgcc-ng
-
 # Fix SciPy/sklearn C++ ABI mismatch (CXXABI_1.3.15)
-ENV LD_LIBRARY_PATH=/home/mamba/mamba/envs/cage-fusion/lib:${LD_LIBRARY_PATH}
+ENV LD_LIBRARY_PATH=/home/mamba/mamba/envs/cage-fusion/lib
 
 RUN ./bin/micromamba run -n cage-fusion python - <<'PY'
 import scipy, sklearn

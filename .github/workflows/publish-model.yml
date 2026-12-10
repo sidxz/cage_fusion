@@ -1,0 +1,60 @@
+name: Publish model image
+
+# The model service (root Dockerfile) -> ghcr.io/sidxz/cage-fusion, :latest and :sha-<sha>.
+# The image is ~9.6 GB unpacked (torch + CUDA wheels), so this job frees runner disk first and
+# builds with the plain docker driver: one copy in the engine, no buildx export, no GHA cache.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [Dockerfile, environment.yml, entrypoint.sh, 'cage_fusion/**', .github/workflows/publish-model.yml]
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Free runner disk
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          df -h /
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5.10.0
+        id: meta
+        with:
+          images: ghcr.io/sidxz/cage-fusion
+          flavor: latest=false
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=sha,prefix=sha-
+      - name: Build
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          platforms: linux/amd64
+          tags: |
+            ${{ steps.meta.outputs.tags }}
+            cage-fusion:smoke
+          labels: ${{ steps.meta.outputs.labels }}
+      # No GPU or checkpoint here: prove the env resolves to the torch build atlantic's driver
+      # (555, CUDA <= 12.5) can run, and that the API imports. The model loads only at startup.
+      - name: Smoke test, with no model
+        run: |
+          docker run --rm -e PRED_RES_ROOT_DIR=/tmp -e CAGE_FUSION_LOG_DIR=/tmp --entrypoint /home/mamba/bin/micromamba cage-fusion:smoke \
+            run -n cage-fusion python -c '
+          import torch
+          assert torch.__version__ == "2.9.0+cu128", torch.__version__
+          import cage_fusion.api.fast_router
+          print("OK", torch.__version__)'
+          df -h /
+      - name: Push
+        run: docker push --all-tags ghcr.io/sidxz/cage-fusion  # not cage-fusion:smoke, another repo
