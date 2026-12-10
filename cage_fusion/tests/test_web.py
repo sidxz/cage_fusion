@@ -36,6 +36,7 @@ class FakePredictor:
 
     def predict(self, input_df, batch_size=None, plot_all_attention=False,
                 attn_plot_dir=None, highlight_red=True, highlight_blue=False):
+        FakePredictor.last_batch_size = batch_size
         if plot_all_attention:
             assert attn_plot_dir, "attention needs a directory"
             import os
@@ -118,6 +119,22 @@ with TestClient(fast_router.app) as c:
     check("predict ok", pr.status_code == 200, pr.text[:200])
     check("predict thresholds", d["thresholds"] == THRESH)
     check("invalid row dropped", d["n"] == 2 and {r["Original Index"] for r in d["rows"]} == {0, 2}, d["rows"])
+
+    # --- batch_size comes from the caller and must not exceed the service's own
+    service_bs = fast_router.BATCH_SIZE
+    c.post(f"{API}/predict", json={"items": [{"smiles": "CCO"}], "batch_size": 999999})
+    check("huge batch_size clamped", FakePredictor.last_batch_size == service_bs,
+          FakePredictor.last_batch_size)
+    c.post(f"{API}/predict", json={"items": [{"smiles": "CCO"}], "batch_size": 0})
+    check("zero batch_size floored", FakePredictor.last_batch_size >= 1,
+          FakePredictor.last_batch_size)
+    c.post(f"{API}/predict", json={"items": [{"smiles": "CCO"}], "batch_size": -5})
+    check("negative batch_size floored", FakePredictor.last_batch_size >= 1,
+          FakePredictor.last_batch_size)
+    small = min(2, service_bs)
+    c.post(f"{API}/predict", json={"items": [{"smiles": "CCO"}], "batch_size": small})
+    check("small batch_size kept", FakePredictor.last_batch_size == small,
+          FakePredictor.last_batch_size)
 
     # --- limits
     many = {"items": [{"smiles": "CCO"}] * 1001}

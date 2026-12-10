@@ -120,7 +120,9 @@ async def parse(file: UploadFile = File(...)):
 def predict(payload: PredictIn):
     if predictor is None or not predictor.ready:
         raise HTTPException(status_code=503, detail="Model not ready")
-    bs = payload.batch_size or BATCH_SIZE
+    # Never larger than the service's own batch size: this is caller-supplied, and the
+    # endpoint is public, so an unbounded value would size an allocation from outside.
+    bs = max(1, min(payload.batch_size or BATCH_SIZE, BATCH_SIZE))
 
     # Limits: this endpoint is reachable from the public page.
     if not payload.items:
