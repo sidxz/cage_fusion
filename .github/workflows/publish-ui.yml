@@ -1,0 +1,71 @@
+name: Publish UI image
+
+# The public page (ui/Dockerfile) -> ghcr.io/sidxz/cage-fusion-ui, :latest and :sha-<sha>.
+# The model image stays on GitLab: its 9.58 GB layer is too large for GHCR and a hosted runner.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['ui/**', '.github/workflows/publish-ui.yml']
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5.10.0
+        id: meta
+        with:
+          images: ghcr.io/sidxz/cage-fusion-ui
+          flavor: latest=false
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=sha,prefix=sha-
+      - name: Build for the smoke test
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          file: ui/Dockerfile
+          platforms: linux/amd64
+          load: true
+          tags: cage-fusion-ui:smoke
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      # No model service exists here. A user-defined network gives the container Docker's
+      # embedded DNS at 127.0.0.11, as in the swarm, so the per-request lookup fails fast.
+      - name: Smoke test, with no model
+        run: |
+          trap 'docker logs smoke || true' EXIT
+          docker network create smoke
+          docker run -d --name smoke --network smoke -p 8080:8080 cage-fusion-ui:smoke
+          for i in $(seq 1 30); do curl -fsS localhost:8080/health && break; sleep 1; done
+          code() { curl -s -o /dev/null -w '%{http_code}' "localhost:8080$1"; }
+          test "$(code /health)" = 200
+          test "$(code /)" = 200
+          curl -fsS localhost:8080/ | grep -qF 'const API = "/cage-fusion-api"'
+          test "$(code /docs)" = 404
+          test "$(code /cage-fusion-api/docs)" = 404
+          test "$(code /cage-fusion-api/health)" = 502
+          test "$(docker inspect -f '{{.State.Running}}' smoke)" = true
+          docker rm -f smoke
+      - name: Push
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          file: ui/Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha

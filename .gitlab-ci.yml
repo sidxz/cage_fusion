@@ -6,10 +6,6 @@ services:
 variables:
   DOCKER_DRIVER: overlay2
   IMAGE_TAG: "$CI_REGISTRY/sid/cage_fusion:$CI_COMMIT_REF_NAME"
-  # The public page, served on its own by nginx (ui/Dockerfile); no model inside.
-  # Under this project's own registry path: a job's credentials cannot push anywhere
-  # else, so a sibling path such as $CI_REGISTRY/sid/cage_fusion-ui is denied.
-  UI_IMAGE_TAG: "$CI_REGISTRY_IMAGE/ui:$CI_COMMIT_REF_NAME"
 
 before_script:
   - docker info
@@ -33,15 +29,5 @@ push:
     - docker info
     - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" "$CI_REGISTRY"
     - docker push $IMAGE_TAG
-  only:
-    - main
-
-# The page is its own image: deploying it does not restart the GPU service.
-ui:
-  stage: push
-  script:
-    - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" "$CI_REGISTRY"
-    - docker build -f ui/Dockerfile -t $UI_IMAGE_TAG .
-    - docker push $UI_IMAGE_TAG
   only:
     - main
