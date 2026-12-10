@@ -43,7 +43,9 @@ CAGE-Fusion is applied to the detection of **assay nuisance compounds**—molecu
 
 ## Inference Web Page
 
-The same container serves a public inference page at `/`, built for a research preview:
+A public inference page ships as its own container (`ui/`): nginx serving `ui/index.html`,
+with the page's three API routes proxied to this service. The model service itself serves no
+page — it is shared with other clients that have no use for one. Built for a research preview:
 
 - a SMILES box (one structure per line, an optional `ID, SMILES` prefix), or a **CSV / TSV /
   Excel** upload of up to 1,000 rows, with the SMILES and ID columns detected and correctable;
@@ -60,7 +62,6 @@ Routes (under `API_CONTROLLER_NAME`, `cage-fusion-api` by default):
 
 | Route | Purpose |
 |---|---|
-| `GET /` | the page |
 | `GET /{controller}/health` | readiness, tasks, per-class thresholds, limits |
 | `POST /{controller}/parse` | read an uploaded table, guess its SMILES and ID columns |
 | `POST /{controller}/predict` | predictions, with attention maps on request |
@@ -68,7 +69,13 @@ Routes (under `API_CONTROLLER_NAME`, `cage-fusion-api` by default):
 Limits are enforced server-side: 1,000 structures and 16 MB per request, 600 characters per
 SMILES, and attention maps for at most `MAX_ATTENTION_ITEMS` (10) structures at a time.
 
-Test the page's routes without a GPU or model (needs `fastapi`, `pandas`, `python-calamine`):
+Build the page container from the repository root:
+
+```bash
+docker build -f ui/Dockerfile -t cage-fusion-ui .
+```
+
+Test the service's routes without a GPU or model (needs `fastapi`, `pandas`, `python-calamine`):
 
 ```bash
 python cage_fusion/tests/test_web.py

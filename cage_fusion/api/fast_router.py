@@ -4,7 +4,6 @@ import shutil
 import uuid
 from typing import List, Optional
 from fastapi import FastAPI, Body, File, HTTPException, UploadFile
-from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 from fastapi.middleware.cors import CORSMiddleware
 import pandas as pd
@@ -27,7 +26,6 @@ CHECKPOINT_DIR = os.path.join(CHECKPOINT_BASE_DIR, MODEL_NAME)
 API_CONTROLLER_NAME = os.getenv("API_CONTROLLER_NAME", "cage-fusion-api")
 PRED_RES_ROOT_DIR = os.getenv("PRED_RES_ROOT_DIR", "/pred_results")
 PRED_RES_DIR = os.path.join(PRED_RES_ROOT_DIR, MODEL_NAME)
-STATIC_DIR = os.path.join(os.path.dirname(__file__), "static")
 
 # Drawing an attention map is slow; a public batch must not ask for a thousand.
 MAX_ATTENTION_ITEMS = int(os.getenv("MAX_ATTENTION_ITEMS", "10"))
@@ -88,14 +86,6 @@ def health():
         "device": str(predictor.device),
         "version": "1.0.1",
     }
-
-
-@app.get("/", include_in_schema=False)
-def page():
-    """The public inference page, told where this service's routes live."""
-    with open(os.path.join(STATIC_DIR, "index.html"), encoding="utf-8") as fh:
-        html = fh.read().replace("__API_BASE__", f"/{API_CONTROLLER_NAME}")
-    return HTMLResponse(html)
 
 
 @app.post(f"/{API_CONTROLLER_NAME}/parse")

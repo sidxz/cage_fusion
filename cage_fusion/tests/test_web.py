@@ -1,4 +1,4 @@
-"""End-to-end check of the public page's server routes, with the model stubbed out.
+"""End-to-end check of the model service's routes, with the model stubbed out.
 
 Needs only fastapi, pandas and python-calamine, not torch:
 
@@ -82,11 +82,15 @@ def check(name, cond, detail=""):
 
 
 with TestClient(fast_router.app) as c:
-    # --- the page is served, with the route prefix filled in
+    # --- the model service serves no page: it is shared with clients that have no UI,
+    # and the page lives only in the nginx image (ui/)
     r = c.get("/")
-    check("page served", r.status_code == 200 and "CAGE-Fusion" in r.text)
-    check("API base injected", f'const API = "{API}"' in r.text, r.text[:200])
-    check("no placeholder left", "__API_BASE__" not in r.text)
+    check("no page on the model API", r.status_code == 404, r.status_code)
+    check("no page route registered",
+          not any(getattr(route, "path", None) == "/" for route in fast_router.app.routes),
+          [getattr(x, "path", x) for x in fast_router.app.routes])
+    check("no static dir shipped",
+          not (pathlib.Path(ROOT) / "cage_fusion" / "api" / "static").exists())
 
     # --- health carries the per-class thresholds the page draws
     h = c.get(f"{API}/health").json()
