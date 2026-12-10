@@ -4,6 +4,7 @@ import numpy as np
 from rdkit import Chem
 from rdkit.Chem import Draw
 from rdkit.Chem.Draw import rdMolDraw2D
+import matplotlib
 import matplotlib.cm as cm
 import matplotlib.colors as mcolors
 from PIL import Image, ImageDraw, ImageFont
@@ -75,7 +76,7 @@ def visualize_fg_attention(
     # --- Color + highlight prep ---
     atom_colors, bond_colors = {}, {}
     highlight_atoms, highlight_bonds = [], []
-    colormap = cm.get_cmap("bwr")
+    colormap = matplotlib.colormaps["bwr"]
 
     if selected:
         max_abs = max(abs(d["coefficient"]) for d in selected) or 1.0

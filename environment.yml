@@ -22,7 +22,7 @@ dependencies:
   - h5py=3.15.1
 
   # Viz
-  - matplotlib
+  - matplotlib=3.10.7  # 3.11 removed matplotlib.cm.get_cmap; pinned with the data stack
   - seaborn
   - pillow
 

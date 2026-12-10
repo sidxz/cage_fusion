@@ -111,7 +111,7 @@ def visualize_top_token_attentions(
 
     # --- Step 1: Gather data for all plots ---
     grid_plots_data = []
-    attention_colormap = cm.get_cmap("bwr")  # Blue-White-Red colormap
+    attention_colormap = matplotlib.colormaps["bwr"]  # Blue-White-Red colormap
     avg_head_attn = attention_weights.mean(axis=0).cpu().numpy()
 
     # To calculate the combined plot, we track the maximum *absolute* coefficient for each atom

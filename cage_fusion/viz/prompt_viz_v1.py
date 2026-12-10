@@ -4,6 +4,7 @@ import numpy as np
 from rdkit import Chem
 from rdkit.Chem import Draw
 from rdkit.Chem.Draw import rdMolDraw2D
+import matplotlib
 import matplotlib.cm as cm
 from PIL import Image, ImageDraw, ImageFont
 
@@ -72,7 +73,7 @@ def visualize_fg_attention(
     # --- 2. Drawing Highlights ---
     highlight_atoms, highlight_bonds = [], []
     atom_colors, bond_colors = {}, {}
-    colormap = cm.get_cmap("Greens")
+    colormap = matplotlib.colormaps["Greens"]
 
     for data in top_fg_data:
         # Ensure pattern is a Mol object

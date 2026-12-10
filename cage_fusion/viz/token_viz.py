@@ -112,7 +112,7 @@ def visualize_top_token_attentions(
 
     # --- Step 1: Gather data for all plots ---
     grid_plots_data = []
-    attention_colormap = cm.get_cmap("bwr")  # Blue-White-Red colormap
+    attention_colormap = matplotlib.colormaps["bwr"]  # Blue-White-Red colormap
     avg_head_attn = attention_weights.mean(axis=0).cpu().numpy()
 
     # To calculate the combined plot, we track the maximum *absolute* coefficient for each atom
@@ -494,7 +494,7 @@ def visualize_total_atom_contribution(
     sign = 1 if pred_logit > 0 else -1
     atom_contribs = sign * atom_scores
     norm = minmax_neg1_1(atom_contribs)
-    cmap = cm.get_cmap("bwr")
+    cmap = matplotlib.colormaps["bwr"]
 
     n_top = min(top_n or n_atoms, n_atoms)
     pos_atoms = np.argsort(-atom_contribs)[:n_top] if highlight_red else []
@@ -618,7 +618,7 @@ def visualize_combined_atom_contribution(
 
     vmax = np.abs(total_atom_contribs).max() if n_atoms > 0 else 1.0
     norm = total_atom_contribs / (vmax + 1e-8)  # in [-1, 1]
-    cmap = cm.get_cmap("bwr")
+    cmap = matplotlib.colormaps["bwr"]
 
     # --- 4) Polarity-aware top-N selection ---
     pos_idx = np.where(total_atom_contribs > 0)[0]
