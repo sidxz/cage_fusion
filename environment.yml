@@ -11,12 +11,15 @@ dependencies:
   # - pytorch
   # - pytorch-cuda=12.1      # and add the 'pytorch' channel above
 
-  # ML / data
-  - rdkit>=2024.09
-  - numpy
-  - pandas
-  - scikit-learn
-  - h5py
+  # ML / data: pinned to the image the model was validated on. Unpinned they drifted, and
+  # pandas 3 turns astype(str) of a missing Id into NaN, which the HDF5 ids write rejects,
+  # so every structure submitted without an ID was silently dropped.
+  - rdkit=2025.09.1
+  - numpy=2.3.4
+  - pandas=2.3.3
+  - scikit-learn=1.7.2
+  - scipy=1.16.3
+  - h5py=3.15.1
 
   # Viz
   - matplotlib
