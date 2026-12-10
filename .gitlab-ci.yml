@@ -6,8 +6,10 @@ services:
 variables:
   DOCKER_DRIVER: overlay2
   IMAGE_TAG: "$CI_REGISTRY/sid/cage_fusion:$CI_COMMIT_REF_NAME"
-  # the public page, served on its own by nginx (ui/Dockerfile); no model inside
-  UI_IMAGE_TAG: "$CI_REGISTRY/sid/cage_fusion-ui:$CI_COMMIT_REF_NAME"
+  # The public page, served on its own by nginx (ui/Dockerfile); no model inside.
+  # Under this project's own registry path: a job's credentials cannot push anywhere
+  # else, so a sibling path such as $CI_REGISTRY/sid/cage_fusion-ui is denied.
+  UI_IMAGE_TAG: "$CI_REGISTRY_IMAGE/ui:$CI_COMMIT_REF_NAME"
 
 before_script:
   - docker info

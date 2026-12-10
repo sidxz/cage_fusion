@@ -75,6 +75,10 @@ Build the page container from the repository root:
 docker build -f ui/Dockerfile -t cage-fusion-ui .
 ```
 
+CI publishes it to this project's own registry path, `$CI_REGISTRY_IMAGE/ui` (a sibling
+path such as `…/cage_fusion-ui` is a different project, which a job's credentials may not
+push to).
+
 Test the service's routes without a GPU or model (needs `fastapi`, `pandas`, `python-calamine`):
 
 ```bash
